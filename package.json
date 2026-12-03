@@ -1,0 +1,36 @@
+{
+  "name": "colour-palette",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Generate harmonious colour palettes from a base colour.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test --project=desktop --project=mobile",
+    "test:visual": "playwright test --project=visual",
+    "test:visual:update": "playwright test --project=visual --update-snapshots",
+    "lighthouse": "lhci autorun",
+    "check": "npm run typecheck && npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.16.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^3.0.0",
+    "workbox-window": "^7.4.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.0"
+  }
+}

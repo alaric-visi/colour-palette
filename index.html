@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Generate harmonious, accessible colour palettes from a base colour, and see them applied to real interfaces.">
+  <meta name="theme-color" content="#e9e9e9">
+  <!-- Preload the Latin font so text doesn't reflow (layout shift) when it arrives. -->
+  <link rel="preload" href="/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Colour Palette Generator</title>
+  <script>
+    // Apply the saved theme before first paint to avoid a flash of the wrong theme.
+    try {
+      var t = localStorage.getItem("colour-palette:theme");
+      var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="app.skip">Skip to palette</a>
+
+  <header class="app-header">
+    <h1 class="brand">
+      <span class="brand-mark" id="brandMark" aria-hidden="true"></span>
+      <span data-i18n="app.name">Colour Palette Generator</span>
+    </h1>
+    <div class="header-actions">
+      <button type="button" class="header-btn" id="installBtn" hidden title="Install as an app that works offline" data-i18n-attr="title:header.install.title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+        <span data-i18n="header.install">Install app</span>
+      </button>
+      <button type="button" class="header-btn" id="importBtn" aria-haspopup="dialog" aria-keyshortcuts="I" title="Start from an image or colour codes (I)" data-i18n-attr="title:header.import.title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="currentColor"/></svg>
+        <span data-i18n="header.import">Import</span>
+      </button>
+      <button type="button" class="header-btn" id="libraryBtn" aria-haspopup="dialog" aria-keyshortcuts="L" title="Your saved palettes (L)" data-i18n-attr="title:header.library.title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 10l-2.5-1.5L15 12V4h5v8z" fill="currentColor"/></svg>
+        <span data-i18n="header.library">Library</span>
+        <span class="count" id="libraryCount" hidden></span>
+      </button>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button type="button" class="icon-btn" id="themeBtn"></button>
+      <button type="button" class="icon-btn" id="shortcutsBtn" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-keyshortcuts="Shift+?" title="Keyboard shortcuts (?)" data-i18n-attr="aria-label:header.shortcuts;title:header.shortcuts.title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <noscript><p class="noscript">This app needs JavaScript to generate palettes. Please turn it on and reload.</p></noscript>
+
+  <div class="layout">
+    <aside class="panel" id="controlPanel" aria-label="Palette controls" data-i18n-attr="aria-label:panel.label">
+      <div class="panel-quick">
+        <label class="base-swatch" title="Open the colour picker" data-i18n-attr="title:panel.picker.title">
+          <span class="visually-hidden" data-i18n="panel.picker">Base colour picker</span>
+          <input type="color" id="primaryColour" value="#ff6936">
+        </label>
+        <label class="visually-hidden" for="colourText" data-i18n="panel.input">Base colour value (hex, rgb, hsl or a colour name)</label>
+        <input type="text" id="colourText" class="colour-text-input" value="#FF6936"
+               spellcheck="false" autocomplete="off" autocapitalize="off"
+               title="Type or paste a colour: #ff6936, rgb(255 105 54), hsl(15 100% 61%), tomato…" data-i18n-attr="title:panel.input.title">
+        <button type="button" id="randomBtn" class="btn btn-primary" aria-keyshortcuts="Space" title="Random colour (Space)" data-i18n-attr="title:panel.random.title">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17L5.41 4L4 5.41L9.17 10.62L10.59 9.17ZM14.5 4L16.54 6.04L4 18.59L5.41 20L17.96 7.46L20 9.5V4H14.5ZM14.83 13.41L13.42 14.82L16.55 17.95L14.5 20H20V14.5L17.96 16.54L14.83 13.41Z" fill="currentColor"/></svg>
+          <span data-i18n="panel.random">Random</span>
+        </button>
+        <div class="history-buttons">
+          <button type="button" id="undoBtn" class="icon-btn" aria-label="Undo" aria-keyshortcuts="Z Meta+Z Control+Z" title="Undo (Z)" data-i18n-attr="aria-label:panel.undo;title:panel.undo.title" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" id="redoBtn" class="icon-btn" aria-label="Redo" aria-keyshortcuts="Shift+Z Shift+Meta+Z Control+Y" title="Redo (Shift+Z)" data-i18n-attr="aria-label:panel.redo;title:panel.redo.title" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <button type="button" class="icon-btn sheet-toggle" id="sheetToggle" aria-expanded="false" aria-controls="panelMore" aria-label="Show all controls" data-i18n-attr="aria-label:panel.showControls">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <div class="panel-more" id="panelMore">
+        <section class="panel-section wheel-section" aria-label="Hue wheel" data-i18n-attr="aria-label:panel.wheel">
+          <div class="wheel" id="wheel"></div>
+          <p class="hint" data-i18n="panel.wheel.hint">Drag the wheel, or focus it and use the arrow keys, to change the hue. Dots further out are more colourful.</p>
+        </section>
+
+        <section class="panel-section" aria-labelledby="harmonyHeading">
+          <div class="section-head">
+            <h2 class="section-title" id="harmonyHeading" data-i18n="panel.harmony">Harmony</h2>
+            <button type="button" class="explain-btn" aria-pressed="false" data-i18n="panel.explain">Explain</button>
+          </div>
+          <div class="harmony-list" role="radiogroup" aria-labelledby="harmonyHeading" id="harmonyButtons"></div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="optionsHeading">
+          <div class="section-head">
+            <h2 class="section-title" id="optionsHeading" data-i18n="panel.generation">Generation</h2>
+            <button type="button" class="explain-btn" aria-pressed="false" data-i18n="panel.explain">Explain</button>
+          </div>
+          <div class="option-row">
+            <span class="option-label" id="modelLabel" data-i18n="panel.model">Colour model</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="modelLabel" id="modelButtons"></div>
+          </div>
+          <p class="explain" data-i18n-html="panel.model.explain"><strong>OKLCH</strong> is a perceptual colour space: equal lightness looks equally light whatever the hue, so palettes come out evenly balanced. <strong>Classic</strong> is the original HSL algorithm, where a “50% lightness” yellow looks far brighter than a “50% lightness” blue.</p>
+          <label class="switch option-row" title="Adjust Text or Background lightness to reach WCAG AA (4.5:1). Shortcut: A" data-i18n-attr="title:panel.fix.title">
+            <input type="checkbox" id="fixContrast" role="switch" aria-keyshortcuts="A">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span data-i18n="panel.fix">Auto-fix text contrast</span>
+          </label>
+          <p class="explain" data-i18n="panel.fix.explain">Nudges the lightness of Text, keeping its hue, until Text on Background reaches the WCAG AA ratio of 4.5:1. If Text is locked, Background moves instead.</p>
+          <p class="explain" data-i18n="panel.locks.explain">Use the lock on any colour to keep it while you try other colours and harmonies. Locking Primary makes Random change the harmony instead of the colour.</p>
+        </section>
+      </div>
+    </aside>
+
+    <main class="main" id="main" tabindex="-1">
+      <section class="strip-section" aria-labelledby="paletteHeading">
+        <h2 class="visually-hidden" id="paletteHeading" data-i18n="palette.heading">Palette</h2>
+        <div class="strip is-intro" id="paletteContainer"></div>
+
+        <div class="toolbar">
+          <div class="segmented" role="radiogroup" aria-label="Colour format" id="formatButtons" data-i18n-attr="aria-label:toolbar.formats"></div>
+          <label class="select">
+            <span class="visually-hidden" data-i18n="toolbar.vision">Simulate colour vision</span>
+            <select id="visionSelect" aria-keyshortcuts="V" title="Preview how the palette looks with colour-vision deficiencies (V). Copied values are unchanged." data-i18n-attr="title:toolbar.vision.title"></select>
+          </label>
+          <span class="toolbar-spacer"></span>
+          <button type="button" id="saveBtn" class="btn" aria-haspopup="dialog" aria-keyshortcuts="S" title="Save to your library (S)" data-i18n-attr="title:toolbar.save.title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="saveIcon" d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z" fill="currentColor"/></svg>
+            <span id="saveLabel" data-i18n="toolbar.save">Save</span>
+          </button>
+          <button type="button" id="exportBtn" class="btn" aria-haspopup="dialog" aria-keyshortcuts="E" title="Export as CSS, Tailwind, tokens, swatches or an image (E)" data-i18n-attr="title:toolbar.export.title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+            <span data-i18n="toolbar.export">Export</span>
+          </button>
+          <button type="button" id="copyAllBtn" class="btn" aria-keyshortcuts="C" title="Copy the whole palette (C)" data-i18n-attr="title:toolbar.copyAll.title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"/></svg>
+            <span data-i18n="toolbar.copyAll">Copy all</span>
+          </button>
+        </div>
+        <p class="vision-banner" id="visionBanner" hidden></p>
+      </section>
+
+      <section class="section" aria-labelledby="previewHeading">
+        <div class="section-head">
+          <h2 class="section-title" id="previewHeading" data-i18n="preview.heading">In use</h2>
+          <p class="section-sub" data-i18n="preview.sub">Each role applied to common interface patterns.</p>
+        </div>
+
+        <div class="mocks" id="previewRoot">
+          <figure class="mock">
+            <div class="mock-frame m-site" role="img" aria-label="Website mock-up: a landing page for Kestrel, a birdwatching app, with a navigation bar, headline, Start free button in Primary and a See how it works link in Accent, on the Background colour." data-i18n-attr="aria-label:preview.site.alt">
+              <div class="m-nav">
+                <span class="m-logo"><span class="m-logo-mark"></span>Kestrel</span>
+                <span class="m-links"><span>Field guide</span><span>Sightings</span><span>Pricing</span></span>
+                <span class="m-btn m-btn-outline m-btn-sm">Sign in</span>
+              </div>
+              <div class="m-hero">
+                <p class="m-headline">Log every sighting, even out of signal.</p>
+                <p class="m-body">Field notes, photos and locations in one place. Kestrel syncs when you’re back in range.</p>
+                <div class="m-actions">
+                  <span class="m-btn m-btn-primary">Start free</span>
+                  <span class="m-link">See how it works</span>
+                </div>
+              </div>
+              <div class="m-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            </div>
+            <figcaption data-i18n="preview.site">Website</figcaption>
+          </figure>
+
+          <figure class="mock">
+            <div class="mock-frame m-app" role="img" aria-label="App card mock-up: a weekly sightings card with a bar chart in Primary, today’s bar and a tag in Accent, and avatars in Secondary." data-i18n-attr="aria-label:preview.app.alt">
+              <div class="m-card">
+                <div class="m-card-head">
+                  <span class="m-card-title">This week</span>
+                  <span class="m-tag">+8 on last week</span>
+                </div>
+                <p class="m-stat">42 <span>sightings</span></p>
+                <div class="m-bars" aria-hidden="true">
+                  <span style="--h: 40%"></span><span style="--h: 65%"></span><span style="--h: 30%"></span><span style="--h: 80%"></span><span style="--h: 55%"></span><span style="--h: 95%" class="is-today"></span><span style="--h: 20%" class="is-future"></span>
+                </div>
+                <div class="m-days" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+                <ul class="m-list">
+                  <li><span class="m-avatar">RK</span><span>Red kite<small>Chiltern Hills, 2h ago</small></span><span class="m-pill">Rare</span></li>
+                  <li><span class="m-avatar">GW</span><span>Grey wagtail<small>River Wey, yesterday</small></span></li>
+                </ul>
+              </div>
+            </div>
+            <figcaption data-i18n="preview.app">App card</figcaption>
+          </figure>
+
+          <figure class="mock">
+            <div class="mock-frame m-form" role="img" aria-label="Form mock-up: an Add a sighting form with a focused field outlined in Accent, a checked box and Save sighting button in Primary." data-i18n-attr="aria-label:preview.form.alt">
+              <p class="m-form-title">Add a sighting</p>
+              <div class="m-field">
+                <span class="m-label">Species</span>
+                <span class="m-input">Red kite</span>
+              </div>
+              <div class="m-field">
+                <span class="m-label">Location</span>
+                <span class="m-input is-focused">Chiltern Hil<span class="m-caret"></span></span>
+                <span class="m-help">Or <span class="m-link">use my location</span></span>
+              </div>
+              <span class="m-check"><span class="m-box"></span>Share with my local group</span>
+              <div class="m-actions">
+                <span class="m-btn m-btn-primary">Save sighting</span>
+                <span class="m-btn m-btn-ghost">Cancel</span>
+              </div>
+            </div>
+            <figcaption data-i18n="preview.form">Form</figcaption>
+          </figure>
+
+          <figure class="mock">
+            <div class="mock-frame m-chart" role="img" aria-label="Chart mock-up: grouped bars for sightings by habitat across three seasons, with Woodland in Primary, Wetland in Secondary and Coast in Accent." data-i18n-attr="aria-label:preview.chart.alt">
+              <p class="m-form-title">Sightings by habitat</p>
+              <svg viewBox="0 0 240 120" class="m-chart-svg" aria-hidden="true">
+                <g class="m-grid"><line x1="28" y1="10" x2="236" y2="10"/><line x1="28" y1="45" x2="236" y2="45"/><line x1="28" y1="80" x2="236" y2="80"/></g>
+                <g class="m-axis-labels"><text x="22" y="13">60</text><text x="22" y="48">30</text><text x="22" y="83">0</text></g>
+                <g>
+                  <rect class="s1" x="40" y="30" width="14" height="50"/><rect class="s2" x="56" y="52" width="14" height="28"/><rect class="s3" x="72" y="66" width="14" height="14"/>
+                  <rect class="s1" x="110" y="18" width="14" height="62"/><rect class="s2" x="126" y="40" width="14" height="40"/><rect class="s3" x="142" y="58" width="14" height="22"/>
+                  <rect class="s1" x="180" y="38" width="14" height="42"/><rect class="s2" x="196" y="24" width="14" height="56"/><rect class="s3" x="212" y="48" width="14" height="32"/>
+                </g>
+                <g class="m-axis-labels is-x"><text x="63" y="96">Spring</text><text x="133" y="96">Summer</text><text x="203" y="96">Autumn</text></g>
+              </svg>
+              <div class="m-legend"><span><i class="s1"></i>Woodland</span><span><i class="s2"></i>Wetland</span><span><i class="s3"></i>Coast</span></div>
+            </div>
+            <figcaption data-i18n="preview.chart">Chart</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="contrastTitle">
+        <div class="section-head">
+          <h2 class="section-title" id="contrastTitle" data-i18n="contrast.heading">Contrast</h2>
+          <p class="section-sub" data-i18n="contrast.sub">WCAG AA needs 4.5:1 for body text and 3:1 for large text and interface parts. AAA needs 7:1.</p>
+        </div>
+        <ul class="contrast-list" id="contrastList"></ul>
+        <p class="panel-note" id="contrastNote" hidden></p>
+      </section>
+
+      <details class="section scales-panel" id="scalesPanel">
+        <summary>
+          <span class="section-title" data-i18n="scales.heading">Tonal scales</span>
+          <span class="section-sub" data-i18n="scales.sub">An 11-step ramp from 50 to 950 for each colour</span>
+        </summary>
+        <div class="scales-actions">
+          <p class="section-sub" data-i18n="scales.help">Select a step to copy it. The outlined step is the closest to the palette colour.</p>
+          <button type="button" id="copyScalesBtn" class="btn" data-i18n="scales.copyCss">Copy as CSS variables</button>
+        </div>
+        <div class="scales" id="scalesContainer"></div>
+      </details>
+
+      <footer class="app-footer">
+        <p data-i18n-html="footer.text">Press <kbd>?</kbd> for keyboard shortcuts. The address bar always holds the current palette, so you can bookmark or share it.</p>
+        <div class="footer-settings">
+          <label class="field-inline">
+            <span data-i18n="footer.language">Spelling</span>
+            <span class="select"><select id="localeSelect"></select></span>
+          </label>
+          <label class="check" id="analyticsSetting" hidden>
+            <input type="checkbox" id="analyticsToggle" aria-describedby="analyticsHelp">
+            <span data-i18n="footer.analytics">Share anonymous usage statistics</span>
+          </label>
+          <p class="footer-help" id="analyticsHelp" hidden data-i18n="footer.analytics.help">Counts which features are used (no cookies, no personal data) to help decide what to improve.</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="shortcutsOverlay" hidden>
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+      <button type="button" class="modal-close icon-btn" id="shortcutsClose" aria-label="Close" data-i18n-attr="aria-label:dialog.close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+      </button>
+      <h2 class="modal-title" id="shortcutsTitle" data-i18n="shortcuts.title">Keyboard shortcuts</h2>
+      <dl class="shortcut-list" id="shortcutList"></dl>
+    </div>
+  </div>
+
+  <!-- Export -->
+  <div class="modal-overlay" id="exportOverlay" hidden>
+    <div class="modal-content modal-wide" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <button type="button" class="modal-close icon-btn" id="exportClose" aria-label="Close" data-i18n-attr="aria-label:dialog.close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+      </button>
+      <h2 class="modal-title" id="exportTitle" data-i18n="export.title">Export palette</h2>
+      <div class="export-layout">
+        <div class="export-options">
+          <fieldset class="format-list">
+            <legend class="field-label" data-i18n="export.format">Format</legend>
+            <div id="exportFormats"></div>
+          </fieldset>
+          <div class="export-settings">
+            <label class="field">
+              <span class="field-label" data-i18n="export.values">Values</span>
+              <span class="select"><select id="exportValueFormat"></select></span>
+            </label>
+            <label class="switch">
+              <input type="checkbox" id="exportScales" role="switch">
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span data-i18n="export.scales">Include tonal scales (50–950)</span>
+            </label>
+          </div>
+        </div>
+        <div class="export-preview">
+          <p class="export-filename" id="exportFilename"></p>
+          <pre class="export-code" id="exportCode" tabindex="0" aria-label="Export preview" data-i18n-attr="aria-label:export.preview"><code></code></pre>
+          <img class="export-image" id="exportImage" alt="" hidden>
+          <p class="export-note" id="exportNote" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" class="btn" id="exportCopy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" fill="currentColor"/></svg>
+              <span data-i18n="export.copy">Copy</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="exportDownload">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>
+              <span data-i18n="export.download">Download</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import -->
+  <div class="modal-overlay" id="importOverlay" hidden>
+    <div class="modal-content modal-wide" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <button type="button" class="modal-close icon-btn" id="importClose" aria-label="Close" data-i18n-attr="aria-label:dialog.close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+      </button>
+      <h2 class="modal-title" id="importTitle" data-i18n="import.title">Start from an image or colour codes</h2>
+      <div class="tabs" role="tablist" aria-label="Import source" data-i18n-attr="aria-label:import.source">
+        <button type="button" role="tab" class="tab" id="tabImage" aria-controls="panelImage" aria-selected="true" data-i18n="import.tab.image">Image</button>
+        <button type="button" role="tab" class="tab" id="tabCodes" aria-controls="panelCodes" aria-selected="false" tabindex="-1" data-i18n="import.tab.codes">Colour codes</button>
+      </div>
+      <div role="tabpanel" class="tab-panel" id="panelImage" aria-labelledby="tabImage">
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="importFile" accept="image/*" class="visually-hidden">
+          <span class="dropzone-title" data-i18n="import.choose">Choose an image</span>
+          <span class="dropzone-sub" data-i18n="import.choose.sub">or drop one here. You can also paste an image anywhere on the page.</span>
+        </label>
+        <div class="import-result" id="imageResult" hidden>
+          <img class="import-preview" id="importPreview" alt="The image you imported" data-i18n-attr="alt:import.preview">
+          <div class="import-found">
+            <p class="field-label" id="imageSwatchesLabel" data-i18n="import.found">Colours found, most common first</p>
+            <div class="import-swatches" id="imageSwatches" role="group" aria-labelledby="imageSwatchesLabel"></div>
+            <button type="button" class="link-btn" id="importAnother" data-i18n="import.another">Choose a different image</button>
+          </div>
+        </div>
+        <p class="import-error" id="imageError" role="alert" hidden></p>
+      </div>
+      <div role="tabpanel" class="tab-panel" id="panelCodes" aria-labelledby="tabCodes" hidden>
+        <label class="field">
+          <span class="field-label" data-i18n="import.codes">Paste colour codes or a Coolors link</span>
+          <textarea id="importCodes" rows="3" spellcheck="false" placeholder="#264653 #2a9d8f #e9c46a #f4a261 #e76f51"></textarea>
+        </label>
+        <p class="hint-left" data-i18n="import.codes.hint">Hex, rgb(), hsl() and oklch() values, separated by anything. Adobe Color links only contain an ID, not the colours, so copy the hex codes from Adobe Color instead.</p>
+        <p class="field-label" id="codeSwatchesLabel" hidden></p>
+        <div class="import-swatches" id="codeSwatches" role="group" aria-labelledby="codeSwatchesLabel"></div>
+      </div>
+      <div class="dialog-actions import-actions">
+        <p class="hint-left" id="importStatus" data-i18n="import.status.image">Choose an image to find its main colours.</p>
+        <button type="button" class="btn btn-primary" id="importUseAll" disabled data-i18n="import.useAll">Use these colours</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save -->
+  <div class="modal-overlay" id="saveOverlay" hidden>
+    <div class="modal-content modal-narrow" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+      <button type="button" class="modal-close icon-btn" id="saveClose" aria-label="Close" data-i18n-attr="aria-label:dialog.close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+      </button>
+      <h2 class="modal-title" id="saveTitle" data-i18n="save.title">Save to library</h2>
+      <form id="saveForm" class="save-form">
+        <div class="save-thumb" id="saveThumb" aria-hidden="true"></div>
+        <label class="field">
+          <span class="field-label" data-i18n="save.name">Name</span>
+          <input type="text" id="saveName" required maxlength="80" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field-label"><span data-i18n="save.tags">Tags</span> <span class="field-optional" data-i18n="save.tags.optional">(optional, separated by commas)</span></span>
+          <input type="text" id="saveTags" maxlength="200" autocomplete="off" placeholder="brand, autumn" data-i18n-attr="placeholder:save.tags.placeholder">
+        </label>
+        <label class="check">
+          <input type="checkbox" id="saveFavourite">
+          <span data-i18n="save.favourite">Favourite</span>
+        </label>
+        <p class="hint-left" id="saveStorageNote" hidden data-i18n="save.storage">Your browser is blocking storage, so saved palettes will be lost when you close this tab.</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="saveCancel" data-i18n="dialog.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveSubmit" data-i18n="save.submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Library -->
+  <div class="modal-overlay drawer-overlay" id="libraryOverlay" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
+      <div class="drawer-head">
+        <h2 class="modal-title" id="libraryTitle" data-i18n="library.title">Library</h2>
+        <button type="button" class="icon-btn" id="libraryClose" aria-label="Close" data-i18n-attr="aria-label:dialog.close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="drawer-tools">
+        <label class="visually-hidden" for="librarySearch" data-i18n="library.search">Search saved palettes</label>
+        <input type="search" id="librarySearch" placeholder="Search by name, tag or hex" autocomplete="off" data-i18n-attr="placeholder:library.search.placeholder">
+        <button type="button" class="btn btn-toggle" id="libraryFavourites" aria-pressed="false" data-i18n="library.favourites">Favourites</button>
+      </div>
+      <p class="hint-left drawer-note" id="libraryStorageNote" hidden data-i18n="save.storage">Your browser is blocking storage, so saved palettes will be lost when you close this tab.</p>
+      <ul class="library-list" id="libraryList"></ul>
+      <p class="library-empty" id="libraryEmpty" hidden></p>
+    </div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+    <p data-i18n="import.drop">Drop the image to pull colours from it</p>
+  </div>
+
+  <div class="notification" id="notification" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17L4.83 12L3.41 13.41L9 19L21 7L19.59 5.59L9 16.17Z" fill="currentColor"/></svg>
+    <span id="notificationText"></span>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
